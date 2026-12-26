@@ -1,0 +1,63 @@
+/* Colori e misure: cambiali qui e cambiano in tutta l'app */
+:root {
+  color-scheme: dark;
+  --sfondo: #0e1621;
+  --superficie: #17233366;
+  --linea: #2b3b50;
+  --testo: #e9eef4;
+  --tenue: #9aabbf;
+  --oro: #e3b75f;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100dvh;
+  background: var(--sfondo);
+  color: var(--testo);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums; /* cifre allineate in colonna */
+  padding:
+    env(safe-area-inset-top) 20px
+    env(safe-area-inset-bottom) 20px;
+}
+
+.testata {
+  padding: 20px 0 12px;
+  border-bottom: 2px solid var(--oro);
+}
+
+h1 {
+  font-size: 1.75rem;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
+.vuoto {
+  padding: 40px 0;
+}
+
+h2 {
+  font-size: 1.25rem;
+  margin-bottom: 8px;
+}
+
+p {
+  color: var(--tenue);
+}
+
+.stato {
+  margin-top: 24px;
+  padding: 12px 16px;
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: 8px;
+}
