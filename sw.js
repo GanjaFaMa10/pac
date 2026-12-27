@@ -1,6 +1,11 @@
 // Service worker: conserva una copia dell'app sul dispositivo per l'uso offline
-const CACHE = 'pac-v1';
-const FILE = ['./', './index.html', './css/style.css', './js/app.js'];
+const CACHE = 'pac-v2';
+const FILE = [
+  './', './index.html', './css/style.css', './manifest.webmanifest',
+  './icons/icon-192.png', './icons/icon-512.png',
+  './js/app.js', './js/calcoli/motore.js', './js/dati/archivio.js',
+  './js/dati/backup.js', './js/viste/strumenti.js',
+];
 
 // Installazione: scarica subito i file principali
 self.addEventListener('install', (evento) => {

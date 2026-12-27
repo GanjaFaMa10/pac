@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PAC, test dei calcoli</title>
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <main>
+    <h1>Test dei calcoli</h1>
+    <p id="totale" class="stato">Test non eseguiti: apri la pagina con Live Server.</p>
+    <ul id="elenco" style="list-style:none; padding:16px 0"></ul>
+  </main>
+
+  <script type="module">
+    // Solo numeri inventati: il repository è pubblico
+    import { allinea, dividiImporto, quantitaDa, oraDiRoma } from './js/calcoli/motore.js';
+
+    import { creaBackup, leggiBackup, creaCSV } from './js/dati/backup.js';
+
+    const regola = (extra) => ({
+      dal: '2027-01-01', importo: 1000, frequenza: 'mensile', giorno: 16, attivo: true, ...extra,
+    });
+    const strumento = (extra) => ({
+      id: 'a', inizio: { data: '2027-01-10' }, regole: [regola()], ...extra,
+    });
+    const il = (data, ora = '12:00') => ({ data, ora });
+    const date = (lista) => lista.map((m) => m.data.slice(5)).join(' ');
+    const marzo = il('2027-03-20');
+
+    const prova = {
+      strumenti: [strumento({ nome: 'Prova; "uno"', broker: 'Esempio', isin: 'XX0000000000' })],
+      movimenti: [{ id: 'a_2027-01-16', strumento: 'a', data: '2027-01-16', netto: 1000,
+        commissione: 10, quantita: 12500, prezzo: 80000, stato: 'manuale' }],
+    };
+    const errore = (promessa) => promessa.then(() => 'nessun errore', (e) => e.message);
+
+    // Ogni test: nome, risultato ottenuto, risultato atteso
+    const test = [
+      ['Acquisto mensile il 16',
+        () => date(allinea([strumento()], [], marzo)), '01-16 02-16 03-16'],
+      ['Riapertura senza duplicati',
+        () => allinea([strumento()], allinea([strumento()], [], marzo), marzo).length, 3],
+      ['Il giorno di partenza non si ripete',
+        () => date(allinea([strumento({ inizio: { data: '2027-01-16' } })], [], marzo)), '02-16 03-16'],
+      ['Partenze diverse per strumento',
+        () => allinea([strumento(), strumento({ id: 'b', inizio: { data: '2027-02-20' } })], [], marzo)
+          .map((m) => m.strumento).join(''), 'aaab'],
+      ['Settimanale: lunedì alle 17:59 non c’è, alle 18:00 sì',
+        () => {
+          const s = strumento({ regole: [regola({ frequenza: 'settimanale', giorno: 1, ora: '18:00' })] });
+          return [allinea([s], [], il('2027-01-11', '17:59')).length,
+                  allinea([s], [], il('2027-01-11', '18:00')).length].join(' ');
+        }, '0 1'],
+      ['Correzioni, saltati ed eliminati restano',
+        () => {
+          const prima = allinea([strumento()], [], marzo);
+          prima[0] = { ...prima[0], netto: 999, stato: 'manuale' };
+          prima[1].stato = 'saltato';
+          prima[2].stato = 'eliminato';
+          const dopo = allinea([strumento()], prima, marzo);
+          return dopo.map((m) => m.stato).join(' ') + ' ' + dopo[0].netto;
+        }, 'manuale saltato eliminato 999'],
+      ['Pausa e ripresa',
+        () => date(allinea([strumento({ regole: [regola(),
+          regola({ dal: '2027-02-01', attivo: false }),
+          regola({ dal: '2027-03-01' })] })], [], marzo)), '01-16 03-16'],
+      ['Nuovo importo da una data',
+        () => allinea([strumento({ regole: [regola(), regola({ dal: '2027-02-01', importo: 2000 })] })],
+          allinea([strumento()], [], marzo), marzo).map((m) => m.netto).join(' '), '1000 2000 2000'],
+      ['Commissione inclusa e aggiunta',
+        () => [dividiImporto(500, { tipo: 'percentuale', valore: 2, modo: 'inclusa' }).netto,
+               dividiImporto(500, { tipo: 'fissa', valore: 10, modo: 'aggiunta' }).netto].join(' '), '490 500'],
+      ['Quantità con 8 decimali',
+        () => quantitaDa(1000, 80000), 12500],
+      ['Ora italiana, estate e inverno',
+        () => [oraDiRoma(new Date('2027-07-05T16:00Z')).ora,
+               oraDiRoma(new Date('2027-01-11T17:00Z')).ora].join(' '), '18:00 18:00'],
+      ['Backup e ripristino danno gli stessi dati',
+        async () => JSON.stringify(await leggiBackup(await creaBackup(prova, 'password-finta'), 'password-finta'))
+          === JSON.stringify(prova), true],
+      ['Nel file di backup i dati non si leggono',
+        async () => (await creaBackup(prova, 'password-finta')).includes('Esempio'), false],
+      ['Password sbagliata rifiutata',
+        async () => errore(leggiBackup(await creaBackup(prova, 'password-finta'), 'altra-password')),
+        'Password sbagliata o file danneggiato'],
+      ['File estraneo rifiutato',
+        () => errore(leggiBackup('ciao', 'password-finta')), 'Questo file non è un backup di PAC'],
+      ['Password troppo corta rifiutata',
+        () => errore(creaBackup(prova, '1234')), 'La password deve avere almeno 8 caratteri'],
+      ['CSV con virgola decimale',
+        () => creaCSV(prova).split('\r\n')[1],
+        '"Prova; ""uno""";Esempio;XX0000000000;2027-01-16;manuale;10,00;0,10;10,10;0,00012500;80000'],
+    ];
+
+    let riusciti = 0;
+    for (const [nome, esegui, atteso] of test) {
+      let ottenuto;
+      try { ottenuto = await esegui(); } catch (errore) { ottenuto = errore.message; }
+      const ok = ottenuto === atteso;
+      if (ok) riusciti++;
+      const riga = document.createElement('li');
+      riga.textContent = (ok ? '✅ ' : '❌ ') + nome
+        + (ok ? '' : `: ottenuto "${ottenuto}", atteso "${atteso}"`);
+      riga.style.padding = '6px 0';
+      document.querySelector('#elenco').append(riga);
+    }
+    document.querySelector('#totale').textContent = `Riusciti ${riusciti} test su ${test.length}`;
+  </script>
+</body>
+</html>
