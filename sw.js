@@ -1,10 +1,11 @@
 // Service worker: conserva una copia dell'app sul dispositivo per l'uso offline
-const CACHE = 'pac-v2';
+const CACHE = 'pac-v3';
 const FILE = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png',
   './js/app.js', './js/calcoli/motore.js', './js/dati/archivio.js',
   './js/dati/backup.js', './js/viste/strumenti.js',
+  './js/viste/storico.js', './js/viste/copie.js',
 ];
 
 // Installazione: scarica subito i file principali
